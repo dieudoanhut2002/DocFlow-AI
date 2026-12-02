@@ -1,0 +1,42 @@
+@model TenantDetailDto
+@{
+    ViewData["Title"] = "Hồ sơ công ty & Cấu hình";
+}
+<h4 class="fw-bold mb-3">Hồ sơ doanh nghiệp & Tham số xử lý</h4>
+<form asp-action="Company" method="post" class="card">
+    <div class="card-body row g-3">
+        @Html.AntiForgeryToken()
+        <div class="col-md-6"><label class="form-label">Tên doanh nghiệp</label><input name="Name" value="@Model.Name" class="form-control" required /></div>
+        <div class="col-md-3"><label class="form-label">Mã số thuế (MST)</label><input name="TaxCode" value="@Model.TaxCode" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Tiền tệ mặc định</label><input name="DefaultCurrency" value="@Model.DefaultCurrency" class="form-control" /></div>
+        <div class="col-md-6"><label class="form-label">Địa chỉ</label><input name="Address" value="@Model.Address" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Email liên hệ</label><input name="ContactEmail" value="@Model.ContactEmail" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Điện thoại</label><input name="ContactPhone" value="@Model.ContactPhone" class="form-control" /></div>
+
+        <hr />
+        <div class="col-md-3"><label class="form-label">Dung sai làm tròn tiền</label><input name="RoundingTolerance" type="number" step="0.01" value="@Model.RoundingTolerance" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Dung sai SL đối chiếu (%)</label><input name="MatchingQuantityTolerancePercent" type="number" step="0.01" value="@Model.MatchingQuantityTolerancePercent" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Dung sai giá đối chiếu (%)</label><input name="MatchingPriceTolerancePercent" type="number" step="0.01" value="@Model.MatchingPriceTolerancePercent" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Kích thước tệp tối đa (MB)</label><input name="MaxUploadFileSizeMb" type="number" value="@Model.MaxUploadFileSizeMb" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Số tệp tối đa/lô</label><input name="MaxFilesPerBatch" type="number" value="@Model.MaxFilesPerBatch" class="form-control" /></div>
+
+        <div class="col-md-9 d-flex align-items-end gap-4">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="EnableDuplicateDetection" value="true" checked="@Model.EnableDuplicateDetection" />
+                <label class="form-check-label">Bật phát hiện trùng lặp</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="EnableEmailNotifications" value="true" checked="@Model.EnableEmailNotifications" />
+                <label class="form-check-label">Bật thông báo Email</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="AllowMismatchAutoApproval" value="true" checked="@Model.AllowMismatchAutoApproval" />
+                <label class="form-check-label">Cho phép trình duyệt khi sai lệch</label>
+            </div>
+        </div>
+
+        <div class="col-12 mt-3">
+            <button type="submit" class="btn btn-primary">Lưu cấu hình</button>
+        </div>
+    </div>
+</form>

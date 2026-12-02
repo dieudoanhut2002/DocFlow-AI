@@ -396,3 +396,16 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# DocFlow AI Local Runtime & Secrets
+local-storage/
+App_Data/
+*.env
+.env.*
+appsettings.*.local.json
+terraform.tfstate
+terraform.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+

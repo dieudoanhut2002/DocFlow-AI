@@ -1,0 +1,47 @@
+@model LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<h5 class="fw-semibold mb-3">Đăng nhập tài khoản</h5>
+<form asp-action="Login" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="ReturnUrl" />
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+    <div class="mb-3">
+        <label class="form-label">Email</label>
+        <input asp-for="Email" class="form-control" placeholder="name@company.vn" autofocus />
+        <span asp-validation-for="Email" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Mật khẩu</label>
+        <input asp-for="Password" class="form-control" type="password" />
+        <span asp-validation-for="Password" class="text-danger small"></span>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="form-check">
+            <input asp-for="RememberMe" class="form-check-input" />
+            <label asp-for="RememberMe" class="form-check-label small">Ghi nhớ đăng nhập</label>
+        </div>
+        <a asp-action="ForgotPassword" class="small text-decoration-none">Quên mật khẩu?</a>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100 mb-3">Đăng nhập</button>
+</form>
+
+<div class="text-center small text-muted">
+    Chưa có tài khoản doanh nghiệp? <a asp-action="Register" class="text-decoration-none fw-medium">Đăng ký ngay</a>
+    <br />
+    Có mã mời tham gia? <a asp-action="AcceptInvitation" class="text-decoration-none">Chấp nhận lời mời</a>
+</div>
+
+@if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development")
+{
+    <div class="alert alert-info mt-3 mb-0 py-2 small">
+        <strong>Dev Demo:</strong> <code>owner@docflowai.local</code> / <code>DocFlow@Dev2026!</code>
+    </div>
+}

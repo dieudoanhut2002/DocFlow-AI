@@ -1,0 +1,96 @@
+@model TenantSubscriptionInfoDto
+@{
+    ViewData["Title"] = "Gói dịch vụ & Hạn mức";
+    var plans = ViewBag.Plans as IReadOnlyList<SubscriptionPlanDto> ?? [];
+    var bills = ViewBag.BillingHistory as IReadOnlyList<BillingRecordDto> ?? [];
+}
+<h4 class="fw-bold mb-3">Quản lý Gói dịch vụ (Subscription & Usage)</h4>
+
+@if (Model != null)
+{
+    <div class="card mb-4 border-primary">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <h5 class="fw-bold mb-0">Gói hiện tại: @Model.Plan.Name <span class="badge bg-success">@Model.Status</span></h5>
+                    <div class="small text-muted">Hiệu lực: @Model.StartsAtUtc.ToString("dd/MM/yyyy") - @Model.EndsAtUtc.ToString("dd/MM/yyyy")</div>
+                </div>
+                @if (Model.IsApproachingLimit)
+                {
+                    <span class="badge bg-warning text-dark">Sắp đạt giới hạn tháng</span>
+                }
+            </div>
+            <div class="row g-3 mt-2">
+                <div class="col-md-3">
+                    <div class="small text-muted">Chứng từ tháng này</div>
+                    <div class="fw-bold">@Model.DocumentsUsedThisMonth / @Model.Plan.MaxDocumentsPerMonth</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="small text-muted">Lượt AI Extraction</div>
+                    <div class="fw-bold">@Model.AiExtractionsUsedThisMonth / @Model.Plan.MaxAiExtractionsPerMonth</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="small text-muted">Dung lượng lưu trữ</div>
+                    <div class="fw-bold">@((Model.StorageBytesUsed / 1024.0 / 1024.0).ToString("N2")) MB / @Model.Plan.MaxStorageMb MB</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="small text-muted">Người dùng hoạt động</div>
+                    <div class="fw-bold">@Model.ActiveUsersCount / @Model.Plan.MaxUsers</div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<h5 class="fw-semibold mb-2">Các gói dịch vụ DocFlow AI</h5>
+<div class="row g-3 mb-4">
+@foreach (var p in plans)
+{
+    <div class="col-md-3">
+        <div class="card h-100 @(Model?.Plan.Id == p.Id ? "border-primary shadow-sm" : "")">
+            <div class="card-body d-flex flex-column">
+                <h6 class="fw-bold">@p.Name</h6>
+                <div class="fs-4 fw-bold text-primary mb-2">@p.MonthlyPriceVnd.ToString("N0") ₫<span class="fs-6 text-muted fw-normal">/tháng</span></div>
+                <ul class="small ps-3 flex-grow-1">
+                    <li>@p.MaxDocumentsPerMonth chứng từ/tháng</li>
+                    <li>@p.MaxStorageMb MB lưu trữ</li>
+                    <li>Tối đa @p.MaxUsers người dùng</li>
+                    <li>Đối chiếu 3 bên: @(p.IncludesThreeWayMatching ? "Có" : "Không")</li>
+                    <li>Quy trình duyệt: @(p.IncludesApprovalWorkflow ? "Có" : "Không")</li>
+                    <li>API Access: @(p.IncludesApiAccess ? "Có" : "Không")</li>
+                </ul>
+                <form asp-action="ChangePlan" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="planId" value="@p.Id" />
+                    <input type="hidden" name="paymentMethod" value="ManualBankTransfer" />
+                    <button type="submit" class="btn btn-sm w-100 @(Model?.Plan.Id == p.Id ? "btn-outline-secondary" : "btn-primary")" disabled="@(Model?.Plan.Id == p.Id)">
+                        @(Model?.Plan.Id == p.Id ? "Đang sử dụng" : "Chọn gói này")
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+</div>
+
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Lịch sử thanh toán & Hóa đơn gói</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Số chứng từ</th><th>Ngày lập</th><th class="text-end">Số tiền</th><th>Phương thức</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+            <tbody>
+            @if (bills.Count == 0)
+            {
+                <tr><td colspan="6" class="text-center text-muted py-3">Chưa có giao dịch thanh toán nào.</td></tr>
+            }
+            else
+            {
+                foreach (var b in bills)
+                {
+                    <tr><td>@b.InvoiceNumber</td><td>@b.BilledAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</td><td class="text-end">@b.AmountVnd.ToString("N0") @b.Currency</td><td>@b.PaymentMethod</td><td><span class="badge bg-info text-dark">@b.Status</span></td><td class="small text-muted">@b.Notes</td></tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

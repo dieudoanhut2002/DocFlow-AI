@@ -1,0 +1,36 @@
+@model IReadOnlyList<TenantSummaryDto>
+@{
+    ViewData["Title"] = "Quản trị Hệ thống - Tenants";
+}
+<h4 class="fw-bold mb-3">Quản trị Nền tảng — Danh sách Doanh nghiệp (Tenants)</h4>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Mã</th><th>Tên doanh nghiệp</th><th>MST</th><th>Gói</th><th>Users</th><th>Chứng từ</th><th>Trạng thái</th><th>Quản lý</th></tr></thead>
+            <tbody>
+            @foreach (var t in Model)
+            {
+                <tr>
+                    <td><code>@t.Code</code></td>
+                    <td class="fw-semibold">@t.Name</td>
+                    <td>@(t.TaxCode ?? "-")</td>
+                    <td>@t.SubscriptionPlanName</td>
+                    <td>@t.UserCount</td>
+                    <td>@t.DocumentCount</td>
+                    <td><span class="badge @(t.Status == TenantStatus.Active ? "bg-success" : "bg-warning text-dark")">@t.Status</span></td>
+                    <td>
+                        <form asp-action="UpdateTenantStatus" method="post" class="d-flex gap-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="tenantId" value="@t.Id" />
+                            <select name="status" class="form-select form-select-sm" style="max-width: 130px;">
+                                @foreach (var st in Enum.GetValues<TenantStatus>()) { <option value="@st" selected="@(t.Status == st)">@st</option> }
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Áp dụng</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

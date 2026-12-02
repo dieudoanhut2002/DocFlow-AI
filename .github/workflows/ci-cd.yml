@@ -1,0 +1,83 @@
+name: DocFlow AI CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, staging ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  AWS_REGION: 'ap-southeast-1'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore DocFlowAI.sln
+
+      - name: Build solution
+        run: dotnet build DocFlowAI.sln --configuration Release --no-restore
+
+      - name: Run Unit & Architecture Tests
+        run: |
+          dotnet test tests/DocFlowAI.UnitTests/DocFlowAI.UnitTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test tests/DocFlowAI.ArchitectureTests/DocFlowAI.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
+
+  docker-build-and-deploy:
+    needs: build-and-test
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        if: vars.AWS_DEPLOY_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build Docker Images (Verification)
+        run: |
+          docker build -f infrastructure/docker/Dockerfile.web -t docflowai-web:${{ github.sha }} .
+          docker build -f infrastructure/docker/Dockerfile.worker -t docflowai-worker:${{ github.sha }} .
+
+      - name: Login, Push to ECR, Run Migration Task & Rolling Deploy ECS
+        if: vars.AWS_DEPLOY_ROLE_ARN != '' && vars.ECR_REGISTRY != ''
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${{ vars.ECR_REGISTRY }}
+          docker tag docflowai-web:${{ github.sha }} ${{ vars.ECR_REGISTRY }}/docflowai-web:${{ github.sha }}
+          docker tag docflowai-worker:${{ github.sha }} ${{ vars.ECR_REGISTRY }}/docflowai-worker:${{ github.sha }}
+          docker push ${{ vars.ECR_REGISTRY }}/docflowai-web:${{ github.sha }}
+          docker push ${{ vars.ECR_REGISTRY }}/docflowai-worker:${{ github.sha }}
+
+          # Serialized one-shot ECS migration task before rolling service updates
+          MIGRATION_TASK_ARN=$(aws ecs run-task \
+            --cluster docflowai-${{ github.ref_name }} \
+            --task-definition docflowai-migrator-${{ github.ref_name }} \
+            --launch-type FARGATE \
+            --network-configuration "${{ vars.ECS_NETWORK_CONFIG }}" \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster docflowai-${{ github.ref_name }} --tasks "$MIGRATION_TASK_ARN"
+
+          # Rolling deployment of Web and Worker ECS services
+          aws ecs update-service --cluster docflowai-${{ github.ref_name }} --service docflowai-web --force-new-deployment
+          aws ecs update-service --cluster docflowai-${{ github.ref_name }} --service docflowai-worker --force-new-deployment
+          aws ecs wait services-stable --cluster docflowai-${{ github.ref_name }} --services docflowai-web docflowai-worker
+
+      - name: Health Check Verification
+        if: vars.PUBLIC_HEALTH_URL != ''
+        run: |
+          curl --fail --retry 5 --retry-delay 10 "${{ vars.PUBLIC_HEALTH_URL }}/health"

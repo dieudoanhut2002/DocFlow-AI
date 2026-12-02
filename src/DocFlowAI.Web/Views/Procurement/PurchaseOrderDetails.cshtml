@@ -1,0 +1,34 @@
+@model PurchaseOrderDto
+@{
+    ViewData["Title"] = $"PO {Model.PoNumber}";
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="fw-bold mb-0">Đơn đặt hàng @Model.PoNumber <span class="badge bg-info text-dark">@Model.Status</span></h4>
+        <div class="small text-muted">Nhà cung cấp: @Model.SupplierName | Ngày đặt: @Model.OrderDate.ToString("dd/MM/yyyy")</div>
+    </div>
+    <a asp-action="CreateGoodsReceipt" asp-route-purchaseOrderId="@Model.Id" class="btn btn-sm btn-success">Tạo Phiếu nhập kho</a>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead class="table-light"><tr><th>#</th><th>Mã hàng</th><th>Mô tả</th><th>ĐVT</th><th class="text-end">SL</th><th class="text-end">Đơn giá</th><th class="text-end">VAT</th><th class="text-end">Thành tiền</th></tr></thead>
+            <tbody>
+            @foreach (var i in Model.Items)
+            {
+                <tr>
+                    <td>@i.LineNumber</td><td>@i.ItemCode</td><td>@i.Description</td><td>@i.Unit</td>
+                    <td class="text-end">@i.Quantity.ToString("N2")</td>
+                    <td class="text-end">@i.UnitPrice.ToString("N0")</td>
+                    <td class="text-end">@i.TaxRate% (@i.TaxAmount.ToString("N0"))</td>
+                    <td class="text-end fw-semibold">@i.LineTotal.ToString("N0")</td>
+                </tr>
+            }
+            </tbody>
+            <tfoot class="table-light">
+                <tr><th colspan="7" class="text-end">Tổng cộng (gồm VAT):</th><th class="text-end text-primary fs-6">@Model.TotalAmount.ToString("N0") @Model.Currency</th></tr>
+            </tfoot>
+        </table>
+    </div>
+</div>

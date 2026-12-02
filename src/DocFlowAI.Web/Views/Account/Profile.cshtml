@@ -1,0 +1,48 @@
+@{
+    ViewData["Title"] = "Tài khoản & Chuyển đổi doanh nghiệp";
+    var tenants = ViewBag.UserTenants as IReadOnlyList<TenantSummaryDto> ?? [];
+}
+<h4 class="fw-bold mb-3">Thông tin tài khoản</h4>
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Đổi mật khẩu</div>
+            <div class="card-body">
+                <form asp-action="ChangePassword" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-2">
+                        <label class="form-label">Mật khẩu hiện tại</label>
+                        <input name="currentPassword" type="password" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Mật khẩu mới</label>
+                        <input name="newPassword" type="password" class="form-control" required minlength="8" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">Cập nhật mật khẩu</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Doanh nghiệp tham gia (Multi-Tenant)</div>
+            <div class="card-body">
+                @foreach (var t in tenants)
+                {
+                    <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+                        <div>
+                            <div class="fw-semibold">@t.Name</div>
+                            <div class="small text-muted">Mã: @t.Code | MST: @(t.TaxCode ?? "N/A")</div>
+                        </div>
+                        <form asp-action="SwitchTenant" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="tenantId" value="@t.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Chuyển sang</button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

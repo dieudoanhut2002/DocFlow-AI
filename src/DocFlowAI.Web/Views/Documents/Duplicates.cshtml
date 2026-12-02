@@ -1,0 +1,34 @@
+@model DocumentListViewModel
+@{
+    ViewData["Title"] = "Rà soát trùng lặp";
+}
+<h4 class="fw-bold mb-3">Chứng từ phát hiện trùng lặp</h4>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Số chứng từ</th><th>Nhà cung cấp</th><th>Tổng tiền</th><th>Phân loại trùng lặp</th><th>Trạng thái</th><th></th></tr>
+            </thead>
+            <tbody>
+            @if (Model.Page.Items.Count == 0)
+            {
+                <tr><td colspan="6" class="text-center text-muted py-4">Không có chứng từ trùng lặp nào cần xử lý.</td></tr>
+            }
+            else
+            {
+                foreach (var d in Model.Page.Items)
+                {
+                    <tr>
+                        <td><a asp-action="Details" asp-route-id="@d.Id" class="fw-semibold">@(d.DocumentNumber ?? d.OriginalFileName)</a></td>
+                        <td>@(d.SupplierName ?? "-")</td>
+                        <td>@(d.TotalAmount.HasValue ? $"{d.TotalAmount:N0} {d.Currency}" : "-")</td>
+                        <td><span class="badge bg-danger">@d.DuplicateStatus</span></td>
+                        <td><span class="badge bg-secondary">@d.Status</span></td>
+                        <td class="text-end"><a asp-action="Details" asp-route-id="@d.Id" class="btn btn-sm btn-outline-primary">Mở đối chiếu</a></td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,32 @@
+@model DocFlowAI.Shared.Common.PagedResult<AuditLogDto>
+@{
+    ViewData["Title"] = "Nhật ký kiểm toán (Audit Logs)";
+}
+<h4 class="fw-bold mb-3">Nhật ký kiểm toán bảo mật (@Model.TotalCount)</h4>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input name="SearchTerm" value="@ViewBag.SearchTerm" class="form-control form-control-sm" placeholder="Tìm email, hành động, ID..." /></div>
+    <div class="col-md-3"><input name="actionFilter" value="@ViewBag.ActionFilter" class="form-control form-control-sm" placeholder="Lọc Action..." /></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-dark">Lọc</button></div>
+</form>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 small">
+            <thead class="table-light"><tr><th>Thời gian (Local)</th><th>Người dùng</th><th>Hành động</th><th>Đối tượng</th><th>Entity ID</th><th>IP</th><th>Chi tiết</th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.Items)
+            {
+                <tr>
+                    <td>@a.OccurredAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                    <td>@(a.UserEmail ?? "System")</td>
+                    <td><span class="badge bg-light text-dark border">@a.Action</span></td>
+                    <td>@a.EntityType</td>
+                    <td><code>@a.EntityId</code></td>
+                    <td>@a.IpAddress</td>
+                    <td class="text-truncate" style="max-width:260px;" title="@a.DetailsJson">@a.DetailsJson</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

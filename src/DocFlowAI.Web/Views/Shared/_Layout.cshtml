@@ -1,0 +1,222 @@
+﻿@inject ITenantContext TenantContext
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var tenantName = User.FindFirst("tenant_name")?.Value ?? "DocFlow AI";
+    var userName = User.Identity?.Name ?? "User";
+    var isEnglish = System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("en");
+}
+<!DOCTYPE html>
+<html lang="@(isEnglish ? "en" : "vi")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - DocFlow AI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<div class="df-shell">
+    <aside id="dfSidebar" class="df-sidebar">
+        <div class="brand d-flex align-items-center justify-content-between">
+            <span><i class="bi bi-file-earmark-check-fill text-primary me-2"></i>DocFlow AI</span>
+            <span class="badge bg-primary bg-opacity-25 text-info" style="font-size: 0.65rem;">SaaS</span>
+        </div>
+
+        <nav class="nav flex-column flex-grow-1 pb-4">
+            <a class="nav-link @(ctrl == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">
+                <i class="bi bi-speedometer2"></i> @(isEnglish ? "Dashboard" : "Bảng điều khiển")
+            </a>
+
+            <div class="df-nav-section">@(isEnglish ? "Documents" : "Chứng từ")</div>
+            <a class="nav-link @(ctrl == "Documents" && action == "Index" ? "active" : "")" asp-controller="Documents" asp-action="Index">
+                <i class="bi bi-folder2-open"></i> @(isEnglish ? "All Documents" : "Tất cả chứng từ")
+            </a>
+            @if (TenantContext.HasPermission(Permissions.DocumentsUpload))
+            {
+                <a class="nav-link @(ctrl == "Documents" && action == "Upload" ? "active" : "")" asp-controller="Documents" asp-action="Upload">
+                    <i class="bi bi-cloud-arrow-up"></i> @(isEnglish ? "Upload Documents" : "Tải lên chứng từ")
+                </a>
+            }
+            <a class="nav-link @(ctrl == "Documents" && action == "PendingReview" ? "active" : "")" asp-controller="Documents" asp-action="PendingReview">
+                <i class="bi bi-eye"></i> @(isEnglish ? "Pending Review" : "Cần rà soát")
+            </a>
+            <a class="nav-link @(ctrl == "Documents" && action == "ProcessingErrors" ? "active" : "")" asp-controller="Documents" asp-action="ProcessingErrors">
+                <i class="bi bi-exclamation-triangle"></i> @(isEnglish ? "Processing Errors" : "Lỗi xử lý")
+            </a>
+            <a class="nav-link @(ctrl == "Documents" && action == "Duplicates" ? "active" : "")" asp-controller="Documents" asp-action="Duplicates">
+                <i class="bi bi-files"></i> @(isEnglish ? "Duplicates" : "Trùng lặp")
+            </a>
+
+            @if (TenantContext.HasPermission(Permissions.ProcurementView))
+            {
+                <div class="df-nav-section">@(isEnglish ? "Procurement" : "Mua hàng & Đối chiếu")</div>
+                <a class="nav-link @(ctrl == "Procurement" && action.Contains("PurchaseOrder") ? "active" : "")" asp-controller="Procurement" asp-action="PurchaseOrders">
+                    <i class="bi bi-cart-check"></i> @(isEnglish ? "Purchase Orders" : "Đơn đặt hàng (PO)")
+                </a>
+                <a class="nav-link @(ctrl == "Procurement" && action.Contains("GoodsReceipt") ? "active" : "")" asp-controller="Procurement" asp-action="GoodsReceipts">
+                    <i class="bi bi-box-seam"></i> @(isEnglish ? "Goods Receipts" : "Phiếu nhập kho")
+                </a>
+                <a class="nav-link @(ctrl == "Procurement" && action.Contains("Matching") ? "active" : "")" asp-controller="Procurement" asp-action="Matching">
+                    <i class="bi bi-diagram-3"></i> @(isEnglish ? "Three-Way Matching" : "Đối chiếu 3 bên")
+                </a>
+            }
+
+            @if (TenantContext.HasPermission(Permissions.ApprovalsView))
+            {
+                <div class="df-nav-section">@(isEnglish ? "Approvals" : "Phê duyệt")</div>
+                <a class="nav-link @(ctrl == "Approvals" && action == "Inbox" ? "active" : "")" asp-controller="Approvals" asp-action="Inbox">
+                    <i class="bi bi-check2-square"></i> @(isEnglish ? "My Approvals" : "Chờ tôi duyệt")
+                </a>
+                <a class="nav-link @(ctrl == "Approvals" && action == "Inbox" && Context.Request.Query["all"] == "true" ? "active" : "")" asp-controller="Approvals" asp-action="Inbox" asp-route-all="true">
+                    <i class="bi bi-hourglass-split"></i> @(isEnglish ? "Pending Approvals" : "Tất cả chờ duyệt")
+                </a>
+                <a class="nav-link @(ctrl == "Approvals" && action == "History" ? "active" : "")" asp-controller="Approvals" asp-action="History">
+                    <i class="bi bi-clock-history"></i> @(isEnglish ? "Approval History" : "Lịch sử phê duyệt")
+                </a>
+            }
+
+            @if (TenantContext.HasPermission(Permissions.SuppliersView))
+            {
+                <a class="nav-link mt-2 @(ctrl == "Suppliers" ? "active" : "")" asp-controller="Suppliers" asp-action="Index">
+                    <i class="bi bi-building"></i> @(isEnglish ? "Suppliers" : "Nhà cung cấp")
+                </a>
+            }
+
+            @if (TenantContext.HasPermission(Permissions.ReportsView))
+            {
+                <a class="nav-link @(ctrl == "Reports" ? "active" : "")" asp-controller="Reports" asp-action="Index">
+                    <i class="bi bi-bar-chart-line"></i> @(isEnglish ? "Reports" : "Báo cáo")
+                </a>
+            }
+
+            <a class="nav-link @(ctrl == "Notifications" ? "active" : "")" asp-controller="Notifications" asp-action="Index">
+                <i class="bi bi-bell"></i> @(isEnglish ? "Notifications" : "Thông báo")
+                <span id="notif-unread-badge" class="badge bg-danger rounded-pill ms-auto d-none">0</span>
+            </a>
+
+            <div class="df-nav-section">@(isEnglish ? "Settings" : "Cài đặt")</div>
+            @if (TenantContext.HasPermission(Permissions.CompanyManage))
+            {
+                <a class="nav-link @(ctrl == "Settings" && action == "Company" ? "active" : "")" asp-controller="Settings" asp-action="Company">
+                    <i class="bi bi-gear"></i> @(isEnglish ? "Company Profile" : "Hồ sơ công ty")
+                </a>
+            }
+            @if (TenantContext.HasPermission(Permissions.UsersView))
+            {
+                <a class="nav-link @(ctrl == "Settings" && action == "Users" ? "active" : "")" asp-controller="Settings" asp-action="Users">
+                    <i class="bi bi-people"></i> @(isEnglish ? "Users" : "Người dùng")
+                </a>
+            }
+            @if (TenantContext.HasPermission(Permissions.RolesManage))
+            {
+                <a class="nav-link @(ctrl == "Settings" && action == "Roles" ? "active" : "")" asp-controller="Settings" asp-action="Roles">
+                    <i class="bi bi-shield-lock"></i> @(isEnglish ? "Roles & Permissions" : "Vai trò & Quyền")
+                </a>
+            }
+            @if (TenantContext.HasPermission(Permissions.WorkflowConfigure))
+            {
+                <a class="nav-link @(ctrl == "Settings" && action == "Workflows" ? "active" : "")" asp-controller="Settings" asp-action="Workflows">
+                    <i class="bi bi-diagram-2"></i> @(isEnglish ? "Workflow Config" : "Quy trình duyệt")
+                </a>
+            }
+            @if (TenantContext.HasPermission(Permissions.CompanyManage))
+            {
+                <a class="nav-link @(ctrl == "Settings" && action == "ValidationRules" ? "active" : "")" asp-controller="Settings" asp-action="ValidationRules">
+                    <i class="bi bi-sliders"></i> @(isEnglish ? "Validation Rules" : "Quy tắc kiểm tra")
+                </a>
+            }
+            @if (TenantContext.HasPermission(Permissions.SubscriptionManage))
+            {
+                <a class="nav-link @(ctrl == "Settings" && action == "Subscription" ? "active" : "")" asp-controller="Settings" asp-action="Subscription">
+                    <i class="bi bi-credit-card"></i> @(isEnglish ? "Subscription" : "Gói dịch vụ")
+                </a>
+            }
+            @if (TenantContext.HasPermission(Permissions.AuditLogsView))
+            {
+                <a class="nav-link @(ctrl == "Settings" && action == "AuditLogs" ? "active" : "")" asp-controller="Settings" asp-action="AuditLogs">
+                    <i class="bi bi-journal-text"></i> @(isEnglish ? "Audit Logs" : "Nhật ký kiểm toán")
+                </a>
+            }
+
+            @if (TenantContext.IsSystemAdmin || TenantContext.HasPermission(Permissions.SystemAdminAccess))
+            {
+                <div class="df-nav-section text-warning">System Admin</div>
+                <a class="nav-link @(ctrl == "Admin" && action == "Tenants" ? "active" : "")" asp-controller="Admin" asp-action="Tenants">
+                    <i class="bi bi-hdd-network"></i> Quản trị Tenants
+                </a>
+                <a class="nav-link @(ctrl == "Admin" && action == "AuditLogs" ? "active" : "")" asp-controller="Admin" asp-action="AuditLogs">
+                    <i class="bi bi-shield-check"></i> Platform Audit
+                </a>
+            }
+        </nav>
+    </aside>
+
+    <div class="df-main">
+        <header class="df-topbar">
+            <div class="d-flex align-items-center gap-2">
+                <button id="sidebarToggleBtn" class="btn btn-sm btn-outline-secondary d-lg-none" type="button">
+                    <i class="bi bi-list"></i>
+                </button>
+                <span class="badge bg-light text-dark border fw-normal">
+                    <i class="bi bi-building me-1 text-primary"></i>@tenantName
+                </span>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <form asp-controller="Account" asp-action="SetLanguage" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                    <input type="hidden" name="culture" value="@(isEnglish ? "vi-VN" : "en-US")" />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Switch Language">
+                        <i class="bi bi-translate me-1"></i>@(isEnglish ? "VI" : "EN")
+                    </button>
+                </form>
+
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-light border dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-person-circle me-1"></i>@userName
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i class="bi bi-person me-2"></i>Tài khoản & Đổi Tenant</a></li>
+                        <li><a class="dropdown-item" href="/swagger" target="_blank"><i class="bi bi-code-slash me-2"></i>API Swagger</a></li>
+                        <li><hr class="dropdown-divider" /></li>
+                        <li>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Đăng xuất</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <main class="df-content">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-octagon me-2"></i>@TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

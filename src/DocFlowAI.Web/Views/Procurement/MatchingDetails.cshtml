@@ -1,0 +1,83 @@
+@model MatchingSessionDto
+@inject ITenantContext TenantContext
+@{
+    ViewData["Title"] = "Chi tiết đối chiếu 3 bên";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="fw-bold mb-0">Kết quả đối chiếu 3 bên <span class="badge bg-primary">@Model.Status</span></h4>
+        <div class="small text-muted">Hóa đơn: @(Model.DocumentNumber ?? Model.DocumentId.ToString()) | PO: @(Model.PoNumber ?? "-") | Phiếu nhập: @(Model.ReceiptNumber ?? "-")</div>
+    </div>
+    <a asp-controller="Documents" asp-action="Details" asp-route-id="@Model.DocumentId" class="btn btn-sm btn-outline-dark">Xem hóa đơn</a>
+</div>
+
+<div class="alert @(Model.Status == MatchingStatus.Matched ? "alert-success" : Model.Status == MatchingStatus.Mismatched ? "alert-danger" : "alert-warning")">
+    @Model.Summary
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Tổng tiền PO</div><div class="fs-5 fw-bold">@Model.PoTotalAmount.ToString("N0")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Giá trị đã nhập kho</div><div class="fs-5 fw-bold">@Model.ReceivedTotalEstimated.ToString("N0")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Tổng tiền Hóa đơn</div><div class="fs-5 fw-bold text-primary">@Model.InvoiceTotalAmount.ToString("N0")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Chênh lệch tiền</div><div class="fs-5 fw-bold text-danger">@Model.AmountVariance.ToString("N0")</div></div></div></div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-white fw-semibold">Chi tiết sai lệch (@Model.Discrepancies.Count)</div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>Chiều đối chiếu</th><th>Mặt hàng</th><th>Kỳ vọng</th><th>Thực tế</th><th>Mô tả</th><th>Xử lý</th></tr></thead>
+            <tbody>
+            @if (Model.Discrepancies.Count == 0)
+            {
+                <tr><td colspan="6" class="text-center text-muted py-3">Không có sai lệch nào.</td></tr>
+            }
+            else
+            {
+                foreach (var d in Model.Discrepancies)
+                {
+                    <tr>
+                        <td><span class="badge @(d.Severity == ValidationSeverity.Error ? "bg-danger" : "bg-warning text-dark")">@d.Dimension</span></td>
+                        <td>@(d.ItemCodeOrName ?? "-")</td>
+                        <td>@d.ExpectedValue</td>
+                        <td>@d.ActualValue</td>
+                        <td>@d.Description</td>
+                        <td>
+                            @if (d.IsResolved)
+                            {
+                                <span class="badge bg-success">Đã xử lý: @d.ResolutionNote</span>
+                            }
+                            else if (TenantContext.HasPermission(Permissions.MatchingExecute))
+                            {
+                                <form asp-action="ResolveDiscrepancy" method="post" class="d-flex gap-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="discrepancyId" value="@d.Id" />
+                                    <input type="hidden" name="sessionId" value="@Model.Id" />
+                                    <input name="resolutionNote" class="form-control form-control-sm" placeholder="Ghi chú xử lý..." required />
+                                    <button type="submit" class="btn btn-sm btn-outline-success">Xác nhận</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.Status == MatchingStatus.Mismatched && !Model.IsOverrideApproved && TenantContext.HasPermission(Permissions.MatchingExecute))
+{
+    <form asp-action="OverrideMatching" method="post" class="card border-warning">
+        <div class="card-body">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="sessionId" value="@Model.Id" />
+            <h6 class="fw-semibold text-warning-emphasis">Phê duyệt ngoại lệ (Override Mismatch)</h6>
+            <div class="input-group input-group-sm">
+                <input name="reason" class="form-control" placeholder="Nhập lý do cho phép trình duyệt dù có sai lệch..." required />
+                <button type="submit" class="btn btn-warning">Xác nhận ngoại lệ</button>
+            </div>
+        </div>
+    </form>
+}

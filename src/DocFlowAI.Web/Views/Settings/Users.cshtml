@@ -1,0 +1,88 @@
+@model IReadOnlyList<TenantUserDto>
+@inject ITenantContext TenantContext
+@{
+    ViewData["Title"] = "Quản lý Người dùng";
+    var roles = ViewBag.Roles as IReadOnlyList<RoleDto> ?? [];
+    var invitations = ViewBag.Invitations as IReadOnlyList<UserInvitationDto> ?? [];
+}
+<h4 class="fw-bold mb-3">Quản lý Người dùng & Lời mời</h4>
+
+@if (TenantContext.HasPermission(Permissions.UsersManage))
+{
+    <form asp-action="InviteUser" method="post" class="card mb-4">
+        <div class="card-header bg-white fw-semibold">Mời người dùng mới</div>
+        <div class="card-body row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3"><label class="form-label small mb-1">Họ và tên</label><input name="fullName" class="form-control form-control-sm" required /></div>
+            <div class="col-md-3"><label class="form-label small mb-1">Email</label><input name="email" type="email" class="form-control form-control-sm" required /></div>
+            <div class="col-md-2"><label class="form-label small mb-1">Phòng ban</label><input name="department" class="form-control form-control-sm" /></div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Vai trò</label>
+                <select name="roleId" class="form-select form-select-sm" required>
+                    @foreach (var r in roles) { <option value="@r.Id">@r.DisplayName</option> }
+                </select>
+            </div>
+            <div class="col-md-2"><button type="submit" class="btn btn-sm btn-primary w-100">Gửi lời mời</button></div>
+        </div>
+    </form>
+}
+
+<div class="card mb-4">
+    <div class="card-header bg-white fw-semibold">Thành viên doanh nghiệp (@Model.Count)</div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>Họ tên</th><th>Email</th><th>Phòng ban</th><th>Vai trò</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead>
+            <tbody>
+            @foreach (var u in Model)
+            {
+                <tr>
+                    <td class="fw-semibold">@u.FullName</td>
+                    <td>@u.Email</td>
+                    <td>@(u.Department ?? "-")</td>
+                    <td>@string.Join(", ", u.Roles)</td>
+                    <td><span class="badge @(u.Status == TenantUserStatus.Active ? "bg-success" : "bg-secondary")">@u.Status</span></td>
+                    <td>
+                        @if (TenantContext.HasPermission(Permissions.UsersManage))
+                        {
+                            <form asp-action="UpdateUser" method="post" class="d-flex gap-1">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tenantUserId" value="@u.TenantUserId" />
+                                <input type="hidden" name="department" value="@u.Department" />
+                                <select name="roleIds" class="form-select form-select-sm" style="max-width:140px;">
+                                    @foreach (var r in roles) { <option value="@r.Id" selected="@u.Roles.Contains(r.Name)">@r.DisplayName</option> }
+                                </select>
+                                <select name="status" class="form-select form-select-sm" style="max-width:120px;">
+                                    @foreach (var st in Enum.GetValues<TenantUserStatus>()) { <option value="@st" selected="@(u.Status == st)">@st</option> }
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Lưu</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (invitations.Count > 0)
+{
+    <div class="card">
+        <div class="card-header bg-white fw-semibold">Lời mời đang chờ xác nhận</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Email</th><th>Họ tên</th><th>Vai trò</th><th>Mã mời (Token)</th><th>Hết hạn</th></tr></thead>
+                <tbody>
+                @foreach (var inv in invitations)
+                {
+                    <tr>
+                        <td>@inv.Email</td><td>@inv.FullName</td><td>@inv.RoleName</td>
+                        <td><code>@inv.Token</code></td>
+                        <td>@inv.ExpiresAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

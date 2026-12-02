@@ -1,0 +1,156 @@
+@model DocumentUploadViewModel
+@{
+    ViewData["Title"] = "Tải lên chứng từ";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="fw-bold mb-0">Tải lên chứng từ</h4>
+        <div class="text-muted small">Hỗ trợ PDF, PNG, JPG, TIFF, XML (Hóa đơn điện tử), XLSX, DOCX — Tối đa @Model.MaxUploadFileSizeMb MB/tệp, @Model.MaxFilesPerBatch tệp/lô</div>
+    </div>
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Danh sách chứng từ</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        @Html.AntiForgeryToken()
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <label class="form-label">Loại chứng từ</label>
+                <select id="documentTypeId" class="form-select">
+                    @foreach (var dt in Model.DocumentTypes)
+                    {
+                        <option value="@dt.Id">@dt.NameVi</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Kênh tiếp nhận</label>
+                <select id="sourceChannel" class="form-select">
+                    <option value="1">Tải lên thủ công</option>
+                    <option value="5">Nhập hàng loạt (Bulk Import)</option>
+                    <option value="2">Email</option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">Phòng ban / Ghi chú</label>
+                <input id="departmentInput" class="form-control" placeholder="VD: Phòng Kế toán" />
+            </div>
+        </div>
+
+        <div id="dropzone" class="dropzone-area mb-3">
+            <i class="bi bi-cloud-upload text-primary" style="font-size: 2.5rem;"></i>
+            <h6 class="mt-2 mb-1">Kéo & thả nhiều tệp vào đây hoặc nhấn để chọn tệp</h6>
+            <div class="small text-muted">Tất cả tệp sẽ được kiểm tra chữ ký nhị phân (magic bytes), mã băm SHA-256 và đưa vào hàng đợi OCR/AI</div>
+            <input id="fileInput" type="file" multiple class="d-none" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.xml,.xlsx,.docx" />
+        </div>
+
+        <div id="uploadQueue" class="list-group mb-3"></div>
+
+        <div class="d-flex gap-2">
+            <button id="startUploadBtn" type="button" class="btn btn-primary" disabled>
+                <i class="bi bi-upload me-1"></i>Bắt đầu tải lên & Xử lý
+            </button>
+            <button id="cancelUploadBtn" type="button" class="btn btn-outline-danger d-none">Hủy tải lên</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const queueList = document.getElementById('uploadQueue');
+    const startBtn = document.getElementById('startUploadBtn');
+    const cancelBtn = document.getElementById('cancelUploadBtn');
+    let selectedFiles = [];
+    let currentXhr = null;
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        addFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', e => addFiles(e.target.files));
+
+    function addFiles(fileList) {
+        selectedFiles = Array.from(fileList).slice(0, @Model.MaxFilesPerBatch);
+        renderQueue();
+    }
+
+    function renderQueue() {
+        queueList.innerHTML = '';
+        selectedFiles.forEach((f, idx) => {
+            const item = document.createElement('div');
+            item.className = 'list-group-item d-flex justify-content-between align-items-center';
+            item.innerHTML = `<div><strong>${f.name}</strong> <span class="text-muted small">(${(f.size / 1024).toFixed(1)} KB)</span></div><span id="status-${idx}" class="badge bg-secondary">Sẵn sàng</span>`;
+            queueList.appendChild(item);
+        });
+        startBtn.disabled = selectedFiles.length === 0;
+    }
+
+    startBtn.addEventListener('click', () => {
+        if (selectedFiles.length === 0) return;
+        const formData = new FormData();
+        selectedFiles.forEach(f => formData.append('files', f));
+        formData.append('documentTypeId', document.getElementById('documentTypeId').value);
+        formData.append('sourceChannel', document.getElementById('sourceChannel').value);
+        formData.append('department', document.getElementById('departmentInput').value);
+
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+        currentXhr = new XMLHttpRequest();
+        currentXhr.open('POST', '@Url.Action("UploadFiles")');
+        currentXhr.setRequestHeader('RequestVerificationToken', token);
+
+        startBtn.disabled = true;
+        cancelBtn.classList.remove('d-none');
+
+        currentXhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+                const pct = Math.round((e.loaded / e.total) * 100);
+                selectedFiles.forEach((_, i) => {
+                    const el = document.getElementById(`status-${i}`);
+                    if (el) { el.textContent = `Đang tải ${pct}%`; el.className = 'badge bg-info'; }
+                });
+            }
+        };
+
+        currentXhr.onload = () => {
+            cancelBtn.classList.add('d-none');
+            if (currentXhr.status >= 200 && currentXhr.status < 300) {
+                const data = JSON.parse(currentXhr.responseText);
+                data.items.forEach((res, i) => {
+                    const el = document.getElementById(`status-${i}`);
+                    if (!el) return;
+                    if (res.succeeded) {
+                        el.outerHTML = `<a href="/Documents/Details/${res.documentId}" class="btn btn-sm btn-success">Thành công - Xem chi tiết</a>`;
+                    } else {
+                        el.textContent = `Lỗi: ${res.error}`;
+                        el.className = 'badge bg-danger';
+                    }
+                });
+            } else {
+                alert('Tải lên thất bại. Vui lòng kiểm tra định dạng tệp.');
+                startBtn.disabled = false;
+            }
+        };
+
+        currentXhr.onerror = () => {
+            cancelBtn.classList.add('d-none');
+            startBtn.disabled = false;
+            alert('Lỗi kết nối khi tải tệp.');
+        };
+
+        currentXhr.send(formData);
+    });
+
+    cancelBtn.addEventListener('click', () => {
+        if (currentXhr) currentXhr.abort();
+        cancelBtn.classList.add('d-none');
+        startBtn.disabled = false;
+    });
+</script>
+}

@@ -1,0 +1,56 @@
+@model DocFlowAI.Shared.Common.PagedResult<PurchaseOrderDto>
+@inject ITenantContext TenantContext
+@{
+    ViewData["Title"] = "Đơn đặt hàng (Purchase Orders)";
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Đơn đặt hàng (PO)</h4>
+    <div class="d-flex gap-2">
+        @if (TenantContext.HasPermission(Permissions.ProcurementManage))
+        {
+            <form asp-action="ImportPurchaseOrdersExcel" method="post" enctype="multipart/form-data" class="d-flex gap-1">
+                @Html.AntiForgeryToken()
+                <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm" style="max-width:210px;" required />
+                <button type="submit" class="btn btn-sm btn-outline-success">Nhập Excel</button>
+            </form>
+            <a asp-action="CreatePurchaseOrder" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Tạo PO mới</a>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Số PO</th><th>Nhà cung cấp</th><th>Ngày đặt</th><th>Ngày giao DK</th><th class="text-end">Tổng tiền</th><th>Trạng thái</th><th></th></tr>
+            </thead>
+            <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">Chưa có đơn đặt hàng nào.</td></tr>
+            }
+            else
+            {
+                foreach (var po in Model.Items)
+                {
+                    <tr>
+                        <td class="fw-semibold"><a asp-action="PurchaseOrderDetails" asp-route-id="@po.Id">@po.PoNumber</a></td>
+                        <td>@po.SupplierName</td>
+                        <td>@po.OrderDate.ToString("dd/MM/yyyy")</td>
+                        <td>@(po.ExpectedDeliveryDate?.ToString("dd/MM/yyyy") ?? "-")</td>
+                        <td class="text-end fw-semibold">@po.TotalAmount.ToString("N0") @po.Currency</td>
+                        <td><span class="badge bg-info text-dark">@po.Status</span></td>
+                        <td class="text-end">
+                            <a asp-action="PurchaseOrderDetails" asp-route-id="@po.Id" class="btn btn-sm btn-outline-primary">Chi tiết</a>
+                            @if (TenantContext.HasPermission(Permissions.ProcurementManage))
+                            {
+                                <a asp-action="CreateGoodsReceipt" asp-route-purchaseOrderId="@po.Id" class="btn btn-sm btn-outline-success">Nhập kho</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

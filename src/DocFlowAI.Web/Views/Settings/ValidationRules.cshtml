@@ -1,0 +1,37 @@
+@model IReadOnlyList<(Guid Id, string Code, string Name, string Description, string Category, ValidationSeverity Severity, bool IsEnabled)>
+@{
+    ViewData["Title"] = "Quy tắc kiểm tra chứng từ";
+}
+<h4 class="fw-bold mb-3">Quy tắc kiểm tra hợp lệ (Validation Rules)</h4>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>Mã quy tắc</th><th>Tên quy tắc</th><th>Nhóm</th><th>Mô tả</th><th>Mức độ & Trạng thái</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td><code>@r.Code</code></td>
+                    <td class="fw-semibold">@r.Name</td>
+                    <td><span class="badge bg-light text-dark border">@r.Category</span></td>
+                    <td class="small text-muted">@r.Description</td>
+                    <td>
+                        <form asp-action="ToggleValidationRule" method="post" class="d-flex gap-2 align-items-center">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="ruleId" value="@r.Id" />
+                            <select name="severity" class="form-select form-select-sm" style="max-width:130px;">
+                                @foreach (var s in Enum.GetValues<ValidationSeverity>()) { <option value="@s" selected="@(r.Severity == s)">@s</option> }
+                            </select>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="isEnabled" value="true" checked="@r.IsEnabled" />
+                                <label class="form-check-label small">Bật</label>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Lưu</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,365 @@
+@model DocumentDetailViewModel
+@inject ITenantContext TenantContext
+@{
+    var doc = Model.Document;
+    ViewData["Title"] = $"Chi tiết chứng từ {(doc.DocumentNumber ?? doc.OriginalFileName)}";
+    var isImage = doc.FileExtension is ".png" or ".jpg" or ".jpeg" or ".tif" or ".tiff";
+    var isPdf = doc.FileExtension == ".pdf";
+    var fileUrl = Url.Action("ViewFile", new { id = doc.Id });
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h4 class="fw-bold mb-0">
+            @(doc.DocumentNumber ?? doc.OriginalFileName)
+            <span class="badge bg-primary ms-2 fs-6">@doc.Status</span>
+            @if (doc.DuplicateStatus != DuplicateClassification.None)
+            {
+                <span class="badge bg-danger ms-1 fs-6">Cảnh báo trùng lặp: @doc.DuplicateStatus</span>
+            }
+        </h4>
+        <div class="small text-muted">
+            @doc.DocumentTypeName | Tệp: @doc.OriginalFileName (@((doc.FileSizeBytes / 1024.0).ToString("N1")) KB) | OCR: @(doc.OcrProvider ?? "Đang chờ") | AI: @(doc.ExtractionProvider ?? "Đang chờ")
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="ViewFile" asp-route-id="@doc.Id" asp-route-download="true" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-download me-1"></i>Tải xuống
+        </a>
+        @if (TenantContext.HasPermission(Permissions.DocumentsRetry))
+        {
+            <form asp-action="Requeue" asp-route-id="@doc.Id" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-outline-dark"><i class="bi bi-arrow-repeat me-1"></i>Chạy lại OCR/AI</button>
+            </form>
+        }
+        @if (TenantContext.HasPermission(Permissions.DocumentsEdit) && doc.Status is DocumentProcessingStatus.ReviewRequired or DocumentProcessingStatus.ValidationCompleted or DocumentProcessingStatus.Rejected)
+        {
+            <form asp-controller="Approvals" asp-action="Submit" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="documentId" value="@doc.Id" />
+                <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-send-check me-1"></i>Trình phê duyệt</button>
+            </form>
+        }
+        @if (TenantContext.HasPermission(Permissions.ApprovalsAct) && doc.Status == DocumentProcessingStatus.Approved)
+        {
+            <form asp-controller="Approvals" asp-action="Finalize" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="documentId" value="@doc.Id" />
+                <button type="submit" class="btn btn-sm btn-dark"><i class="bi bi-lock me-1"></i>Chốt sổ (Finalize)</button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Left Panel: Original Document Viewer -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+                <span class="fw-semibold"><i class="bi bi-file-earmark-text me-1"></i>Tài liệu gốc (@doc.OcrPageCount trang)</span>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" onclick="zoomViewer(-0.15)" title="Thu nhỏ"><i class="bi bi-zoom-out"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="zoomViewer(0.15)" title="Phóng to"><i class="bi bi-zoom-in"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="rotateViewer()" title="Xoay 90°"><i class="bi bi-arrow-clockwise"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="resetViewer()" title="Mặc định">100%</button>
+                </div>
+            </div>
+            <div class="card-body p-2">
+                <div class="viewer-container">
+                    <div id="viewerStage" class="viewer-stage w-100 h-100">
+                        <div id="ocrHighlightBox" class="ocr-highlight-box d-none"></div>
+                        @if (isPdf)
+                        {
+                            <iframe src="@fileUrl" class="w-100 h-100 border-0 rounded bg-white" style="min-height: 70vh;"></iframe>
+                        }
+                        else if (isImage)
+                        {
+                            <img id="docImage" src="@fileUrl" class="img-fluid rounded shadow" alt="@doc.OriginalFileName" />
+                        }
+                        else
+                        {
+                            <div class="bg-white p-3 rounded w-100 text-dark">
+                                <h6 class="fw-bold">Xem trước văn bản / XML (@doc.FileExtension)</h6>
+                                <pre class="bg-light p-3 rounded small" style="max-height: 62vh; overflow: auto; white-space: pre-wrap;">@(doc.OcrRawText ?? "Đang xử lý...")</pre>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Panel: Extracted Data, Validation, Matching, Audit -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white p-0">
+                <ul class="nav nav-tabs card-header-tabs px-3 pt-2" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-fields" type="button">Dữ liệu trích xuất</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-validation" type="button">Kiểm tra (@doc.ValidationIssues.Count)</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ocr" type="button">OCR & Dòng hàng</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-duplicates" type="button">Trùng lặp (@doc.DuplicateCandidates.Count)</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-audit" type="button">Lịch sử</button></li>
+                </ul>
+            </div>
+            <div class="card-body tab-content" style="max-height: 75vh; overflow-y: auto;">
+                <!-- Tab 1: Editable Extracted Fields -->
+                <div class="tab-pane fade show active" id="tab-fields">
+                    <form asp-action="UpdateExtracted" asp-route-id="@doc.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Số hóa đơn</label>
+                                <input name="documentNumber" value="@doc.DocumentNumber" class="form-control form-control-sm field-focus" data-field="InvoiceNumber" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Ký hiệu</label>
+                                <input name="invoiceSymbol" value="@doc.InvoiceSymbol" class="form-control form-control-sm field-focus" data-field="InvoiceSymbol" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Ngày lập</label>
+                                <input type="date" name="issueDate" value="@doc.IssueDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm field-focus" data-field="IssueDate" />
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label small fw-semibold">Nhà cung cấp</label>
+                                <input name="supplierName" value="@doc.SupplierNameExtracted" class="form-control form-control-sm field-focus" data-field="SupplierName" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">MST Nhà cung cấp</label>
+                                <input name="supplierTaxCode" value="@doc.SupplierTaxCodeExtracted" class="form-control form-control-sm field-focus" data-field="SupplierTaxCode" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">Địa chỉ NCC</label>
+                                <input name="supplierAddress" value="@doc.SupplierAddressExtracted" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label small fw-semibold">Đơn vị mua hàng</label>
+                                <input name="customerName" value="@doc.CustomerNameExtracted" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">MST Người mua</label>
+                                <input name="customerTaxCode" value="@doc.CustomerTaxCodeExtracted" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Tiền tệ</label>
+                                <input name="currency" value="@doc.Currency" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Tiền hàng</label>
+                                <input type="number" step="0.01" name="subtotalAmount" value="@doc.SubtotalAmount" class="form-control form-control-sm field-focus" data-field="SubtotalAmount" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Thuế suất (%)</label>
+                                <input type="number" step="0.01" name="vatRate" value="@doc.VatRate" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Tiền thuế VAT</label>
+                                <input type="number" step="0.01" name="vatAmount" value="@doc.VatAmount" class="form-control form-control-sm field-focus" data-field="VatAmount" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Chiết khấu</label>
+                                <input type="number" step="0.01" name="discountAmount" value="@doc.DiscountAmount" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Tiền tính thuế</label>
+                                <input type="number" step="0.01" name="taxableAmount" value="@doc.TaxableAmount" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-primary">Tổng thanh toán</label>
+                                <input type="number" step="0.01" name="totalAmount" value="@doc.TotalAmount" class="form-control form-control-sm fw-bold field-focus" data-field="TotalAmount" />
+                            </div>
+                        </div>
+
+                        @if (TenantContext.HasPermission(Permissions.DocumentsEdit))
+                        {
+                            <div class="mt-3 d-flex justify-content-between align-items-center">
+                                <span class="small text-muted">Mọi chỉnh sửa thủ công đều được lưu vết kiểm toán (Audit).</span>
+                                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu & Kiểm tra lại</button>
+                            </div>
+                        }
+                    </form>
+
+                    @if (TenantContext.HasPermission(Permissions.MatchingExecute))
+                    {
+                        <hr />
+                        <form asp-controller="Procurement" asp-action="ExecuteMatching" method="post" class="d-flex gap-2 align-items-end">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="documentId" value="@doc.Id" />
+                            <div class="flex-grow-1">
+                                <label class="form-label small fw-semibold">Đối chiếu 3 bên với Đơn đặt hàng (PO)</label>
+                                <select name="purchaseOrderId" class="form-select form-select-sm">
+                                    <option value="">-- Tự động tìm PO theo NCC --</option>
+                                    @foreach (var po in Model.AvailablePurchaseOrders)
+                                    {
+                                        <option value="@po.Id" selected="@(doc.PurchaseOrderId == po.Id)">@po.PoNumber - @po.SupplierName (@po.TotalAmount.ToString("N0"))</option>
+                                    }
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-diagram-3 me-1"></i>Chạy đối chiếu</button>
+                        </form>
+                    }
+
+                    @if (doc.ExtractedFields.Count > 0)
+                    {
+                        <hr />
+                        <h6 class="fw-semibold small">Độ tin cậy từng trường & Nguồn trích xuất</h6>
+                        <table class="table table-sm small mb-0">
+                            <thead><tr><th>Trường</th><th>Giá trị gốc</th><th>Tin cậy</th><th>Phương pháp</th></tr></thead>
+                            <tbody>
+                            @foreach (var f in doc.ExtractedFields)
+                            {
+                                <tr class="extracted-field-row" style="cursor:pointer;" data-geometry="@f.SourceGeometryJson">
+                                    <td>@f.FieldName @(f.IsManuallyCorrected ? "✏️" : "")</td>
+                                    <td>@(f.NormalizedValue ?? f.ExtractedValue)</td>
+                                    <td>@(f.Confidence.HasValue ? $"{f.Confidence.Value * 100:N0}%" : "-")</td>
+                                    <td><span class="badge bg-light text-dark border">@f.ExtractionMethod</span></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+
+                <!-- Tab 2: Validation Issues -->
+                <div class="tab-pane fade" id="tab-validation">
+                    @if (doc.ValidationIssues.Count == 0)
+                    {
+                        <div class="alert alert-success mb-0"><i class="bi bi-check-circle me-1"></i>Chứng từ đạt toàn bộ quy tắc kiểm tra hợp lệ.</div>
+                    }
+                    else
+                    {
+                        foreach (var issue in doc.ValidationIssues)
+                        {
+                            var cls = issue.Severity switch
+                            {
+                                ValidationSeverity.Error => "alert-danger",
+                                ValidationSeverity.Warning => "alert-warning",
+                                _ => "alert-info"
+                            };
+                            <div class="alert @cls py-2 mb-2 small">
+                                <strong>[@issue.RuleCode]</strong> @issue.Message
+                                @if (!string.IsNullOrEmpty(issue.ExpectedValue))
+                                {
+                                    <div class="mt-1">Kỳ vọng: <code>@issue.ExpectedValue</code> | Thực tế: <code>@issue.ActualValue</code></div>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+
+                <!-- Tab 3: OCR Raw & Line Items -->
+                <div class="tab-pane fade" id="tab-ocr">
+                    <h6 class="fw-semibold">Chi tiết dòng hàng (@doc.LineItems.Count)</h6>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered small">
+                            <thead class="table-light"><tr><th>#</th><th>Tên hàng</th><th class="text-end">SL</th><th class="text-end">Đơn giá</th><th class="text-end">VAT%</th><th class="text-end">Thành tiền</th></tr></thead>
+                            <tbody>
+                            @foreach (var line in doc.LineItems)
+                            {
+                                <tr>
+                                    <td>@line.LineNumber</td>
+                                    <td>@line.ItemName</td>
+                                    <td class="text-end">@line.Quantity.ToString("N2")</td>
+                                    <td class="text-end">@line.UnitPrice.ToString("N0")</td>
+                                    <td class="text-end">@line.TaxRate%</td>
+                                    <td class="text-end fw-semibold">@line.LineTotal.ToString("N0")</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                    <h6 class="fw-semibold">Văn bản OCR thô</h6>
+                    <pre class="bg-light p-2 rounded small border" style="max-height: 220px; overflow: auto; white-space: pre-wrap;">@doc.OcrRawText</pre>
+                </div>
+
+                <!-- Tab 4: Duplicates -->
+                <div class="tab-pane fade" id="tab-duplicates">
+                    @if (doc.DuplicateCandidates.Count == 0)
+                    {
+                        <div class="text-muted small">Không phát hiện chứng từ trùng lặp.</div>
+                    }
+                    else
+                    {
+                        foreach (var dup in doc.DuplicateCandidates)
+                        {
+                            <div class="card mb-2 border-warning">
+                                <div class="card-body p-2 small">
+                                    <div class="d-flex justify-content-between">
+                                        <strong>@dup.Classification (@((dup.SimilarityScore * 100).ToString("N0"))%)</strong>
+                                        <span class="badge bg-secondary">@dup.ResolutionStatus</span>
+                                    </div>
+                                    <div>Ứng viên: <a asp-action="Details" asp-route-id="@dup.CandidateDocumentId">@(dup.CandidateDocumentNumber ?? dup.CandidateFileName)</a> — @dup.CandidateSupplierName</div>
+                                    <div class="text-muted">Tín hiệu: @dup.MatchedSignals</div>
+                                    @if (dup.ResolutionStatus == DuplicateResolutionStatus.Unresolved && TenantContext.HasPermission(Permissions.DocumentsResolveDuplicates))
+                                    {
+                                        <form asp-action="ResolveDuplicate" method="post" class="mt-2 d-flex gap-1">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="duplicateResultId" value="@dup.Id" />
+                                            <input type="hidden" name="documentId" value="@doc.Id" />
+                                            <input name="note" class="form-control form-control-sm" placeholder="Ghi chú quyết định..." />
+                                            <button name="resolution" value="@DuplicateResolutionStatus.MarkedLegitimate" class="btn btn-sm btn-outline-success">Hợp lệ</button>
+                                            <button name="resolution" value="@DuplicateResolutionStatus.ConfirmedDuplicate" class="btn btn-sm btn-outline-danger">Xác nhận trùng</button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <!-- Tab 5: Approval & Audit History -->
+                <div class="tab-pane fade" id="tab-audit">
+                    <h6 class="fw-semibold">Lịch sử phê duyệt</h6>
+                    <ul class="list-group list-group-flush mb-3 small">
+                        @foreach (var ah in doc.ApprovalHistory)
+                        {
+                            <li class="list-group-item px-0">@ah.ActionedAtUtc.ToLocalTime().ToString("dd/MM HH:mm") — <strong>@ah.ActionType</strong> (@ah.StepName) bởi @ah.ActorEmail: @ah.Comment</li>
+                        }
+                    </ul>
+                    <h6 class="fw-semibold">Nhật ký xử lý & Kiểm toán</h6>
+                    <ul class="list-group list-group-flush small">
+                        @foreach (var al in doc.AuditHistory)
+                        {
+                            <li class="list-group-item px-0">@al.OccurredAtUtc.ToLocalTime().ToString("dd/MM HH:mm:ss") — <strong>@al.Action</strong> (@al.UserEmail)</li>
+                        }
+                        @foreach (var log in doc.ProcessingLogs)
+                        {
+                            <li class="list-group-item px-0 text-muted">@log.LoggedAtUtc.ToLocalTime().ToString("dd/MM HH:mm:ss") [@log.Stage] @log.Message</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let scale = 1.0, rotation = 0;
+    const stage = document.getElementById('viewerStage');
+    const box = document.getElementById('ocrHighlightBox');
+
+    function applyTransform() {
+        stage.style.transform = `scale(${scale}) rotate(${rotation}deg)`;
+    }
+    function zoomViewer(delta) { scale = Math.min(2.5, Math.max(0.5, scale + delta)); applyTransform(); }
+    function rotateViewer() { rotation = (rotation + 90) % 360; applyTransform(); }
+    function resetViewer() { scale = 1.0; rotation = 0; applyTransform(); }
+
+    document.querySelectorAll('.extracted-field-row').forEach(row => {
+        row.addEventListener('click', () => {
+            const raw = row.getAttribute('data-geometry');
+            if (!raw || !box) return;
+            try {
+                const g = JSON.parse(raw);
+                box.style.left = (g.Left * 100) + '%';
+                box.style.top = (g.Top * 100) + '%';
+                box.style.width = (g.Width * 100) + '%';
+                box.style.height = (g.Height * 100) + '%';
+                box.classList.remove('d-none');
+            } catch { }
+        });
+    });
+</script>
+}

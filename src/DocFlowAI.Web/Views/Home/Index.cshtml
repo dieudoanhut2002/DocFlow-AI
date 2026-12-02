@@ -1,0 +1,174 @@
+﻿@model DashboardViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Bảng điều khiển";
+    var m = Model.Metrics;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h4 class="fw-bold mb-0">Bảng điều khiển tổng quan</h4>
+        <div class="text-muted small">Số liệu thực tế theo thời gian thực từ cơ sở dữ liệu doanh nghiệp</div>
+    </div>
+    <div class="d-flex gap-2">
+        <form asp-action="ImportDemoDataset" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-database-add me-1"></i>Nhập dữ liệu mẫu (XML/PO/GR)
+            </button>
+        </form>
+        <a asp-controller="Documents" asp-action="Upload" class="btn btn-sm btn-primary">
+            <i class="bi bi-cloud-arrow-up me-1"></i>Tải lên chứng từ
+        </a>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="card mb-4">
+    <div class="card-body py-2">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Từ ngày</label>
+                <input type="date" name="FromDate" value="@Model.Filter.FromDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Đến ngày</label>
+                <input type="date" name="ToDate" value="@Model.Filter.ToDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Loại chứng từ</label>
+                <select name="DocumentTypeId" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var dt in Model.DocumentTypes)
+                    {
+                        <option value="@dt.Id" selected="@(Model.Filter.DocumentTypeId == dt.Id)">@dt.NameVi</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Trạng thái</label>
+                <select name="Status" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var st in Enum.GetValues<DocumentProcessingStatus>())
+                    {
+                        <option value="@st" selected="@(Model.Filter.Status == st)">@st</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Nhà cung cấp</label>
+                <select name="SupplierId" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var s in Model.Suppliers)
+                    {
+                        <option value="@s.Id" selected="@(Model.Filter.SupplierId == s.Id)">@s.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-dark w-100"><i class="bi bi-funnel me-1"></i>Lọc</button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Xóa</a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- 12 KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Tổng chứng từ</div><div class="kpi-value text-dark">@m.TotalDocuments</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Nhận hôm nay</div><div class="kpi-value text-primary">@m.DocumentsReceivedToday</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Chờ OCR</div><div class="kpi-value text-secondary">@m.DocumentsAwaitingOcr</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Đang xử lý</div><div class="kpi-value text-info">@m.DocumentsBeingProcessed</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Cần rà soát</div><div class="kpi-value text-warning">@m.DocumentsRequiringReview</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Lỗi xử lý (@m.ErrorRatePercent%)</div><div class="kpi-value text-danger">@m.DocumentsWithErrors</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Chờ phê duyệt</div><div class="kpi-value text-primary">@m.DocumentsAwaitingApproval</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Đã phê duyệt</div><div class="kpi-value text-success">@m.ApprovedDocuments</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Bị từ chối</div><div class="kpi-value text-danger">@m.RejectedDocuments</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Phát hiện trùng</div><div class="kpi-value text-warning">@m.DuplicateDocumentsDetected</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Chi phí xử lý (USD)</div><div class="kpi-value">$@m.TotalProcessingCostUsd.ToString("N4")</div></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Thời gian TB</div><div class="kpi-value">@m.AverageProcessingTimeSeconds s</div></div></div></div>
+</div>
+
+<!-- Charts & Top Suppliers -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Xu hướng xử lý chứng từ</div>
+            <div class="card-body"><canvas id="trendChart" height="160"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Phân bổ trạng thái</div>
+            <div class="card-body"><canvas id="statusChart" height="220"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Độ tin cậy OCR</div>
+            <div class="card-body"><canvas id="confChart" height="220"></canvas></div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Nhà cung cấp hoạt động nổi bật</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr><th>Nhà cung cấp</th><th class="text-end">Số hóa đơn</th><th class="text-end">Tổng giá trị</th></tr>
+                        </thead>
+                        <tbody>
+                        @if (m.TopSuppliers.Count == 0)
+                        {
+                            <tr><td colspan="3" class="text-center text-muted py-3">Chưa có dữ liệu nhà cung cấp. Hãy tải lên chứng từ hoặc nhấn "Nhập dữ liệu mẫu".</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var sup in m.TopSuppliers)
+                            {
+                                <tr><td>@sup.SupplierName</td><td class="text-end">@sup.InvoiceCount</td><td class="text-end fw-semibold">@sup.TotalAmount.ToString("N0")</td></tr>
+                            }
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const trendData = @Html.Raw(JsonSerializer.Serialize(m.ProcessingTrend));
+    const statusData = @Html.Raw(JsonSerializer.Serialize(m.StatusDistribution));
+    const confData = @Html.Raw(JsonSerializer.Serialize(m.ConfidenceDistribution));
+
+    new Chart(document.getElementById('trendChart'), {
+        type: 'bar',
+        data: {
+            labels: trendData.map(x => x.DateLabel),
+            datasets: [{ label: 'Số chứng từ', data: trendData.map(x => x.Count), backgroundColor: '#2563eb' }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    new Chart(document.getElementById('statusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: statusData.map(x => x.Status),
+            datasets: [{ data: statusData.map(x => x.Count), backgroundColor: ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#64748b', '#0891b2'] }]
+        }
+    });
+
+    new Chart(document.getElementById('confChart'), {
+        type: 'bar',
+        data: {
+            labels: confData.map(x => x.RangeLabel),
+            datasets: [{ label: 'Số lượng', data: confData.map(x => x.Count), backgroundColor: ['#16a34a', '#f59e0b', '#dc2626', '#94a3b8'] }]
+        },
+        options: { plugins: { legend: { display: false } } }
+    });
+</script>
+}

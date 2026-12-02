@@ -1,0 +1,20 @@
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+WORKDIR /app
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY DocFlowAI.sln ./
+COPY src/DocFlowAI.Shared/DocFlowAI.Shared.csproj src/DocFlowAI.Shared/
+COPY src/DocFlowAI.Domain/DocFlowAI.Domain.csproj src/DocFlowAI.Domain/
+COPY src/DocFlowAI.Application/DocFlowAI.Application.csproj src/DocFlowAI.Application/
+COPY src/DocFlowAI.Infrastructure/DocFlowAI.Infrastructure.csproj src/DocFlowAI.Infrastructure/
+COPY src/DocFlowAI.Worker/DocFlowAI.Worker.csproj src/DocFlowAI.Worker/
+RUN dotnet restore src/DocFlowAI.Worker/DocFlowAI.Worker.csproj
+COPY src/ src/
+RUN dotnet publish src/DocFlowAI.Worker/DocFlowAI.Worker.csproj -c Release -o /app/publish /p:UseAppHost=false
+
+FROM base AS final
+WORKDIR /app
+USER $APP_UID
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "DocFlowAI.Worker.dll"]

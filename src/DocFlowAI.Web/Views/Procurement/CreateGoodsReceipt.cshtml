@@ -1,0 +1,67 @@
+@{
+    ViewData["Title"] = "Tạo Phiếu nhập kho";
+    var pos = ViewBag.PurchaseOrders as IReadOnlyList<PurchaseOrderDto> ?? [];
+    var selectedPo = ViewBag.SelectedPo as PurchaseOrderDto;
+}
+<h4 class="fw-bold mb-3">Tạo Phiếu nhập kho (Goods Receipt)</h4>
+<form asp-action="CreateGoodsReceipt" method="post" class="card">
+    <div class="card-body">
+        @Html.AntiForgeryToken()
+        <div class="row g-3 mb-3">
+            <div class="col-md-3">
+                <label class="form-label">Số phiếu nhập</label>
+                <input name="receiptNumber" value="GR-@DateTime.UtcNow.ToString("yyyyMMdd")-@Random.Shared.Next(100,999)" class="form-control" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Đơn đặt hàng (PO)</label>
+                <select name="purchaseOrderId" class="form-select" required onchange="window.location='?purchaseOrderId='+this.value">
+                    @foreach (var po in pos)
+                    {
+                        <option value="@po.Id" selected="@(selectedPo?.Id == po.Id)">@po.PoNumber - @po.SupplierName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Ngày nhập</label>
+                <input type="date" name="receiptDate" value="@DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd")" class="form-control" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Kho / Người nhận</label>
+                <input name="warehouse" value="Kho chính" class="form-control mb-1" required />
+                <input name="receivedByName" placeholder="Họ tên thủ kho" class="form-control form-control-sm" />
+            </div>
+        </div>
+
+        @if (selectedPo != null)
+        {
+            <h6 class="fw-semibold">Số lượng thực nhận theo PO @selectedPo.PoNumber</h6>
+            <table class="table table-sm">
+                <thead><tr><th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th>SL Đặt</th><th>SL Thực nhận</th><th>SL Từ chối</th></tr></thead>
+                <tbody>
+                @for (var i = 0; i < selectedPo.Items.Count; i++)
+                {
+                    var item = selectedPo.Items[i];
+                    <tr>
+                        <td>
+                            <input type="hidden" name="items[@i].PurchaseOrderItemId" value="@item.Id" />
+                            <input type="hidden" name="items[@i].ItemCode" value="@item.ItemCode" />
+                            <input type="hidden" name="items[@i].Description" value="@item.Description" />
+                            <input type="hidden" name="items[@i].Unit" value="@item.Unit" />
+                            <input type="hidden" name="items[@i].QuantityOrdered" value="@item.Quantity" />
+                            @item.ItemCode
+                        </td>
+                        <td>@item.Description</td>
+                        <td>@item.Unit</td>
+                        <td>@item.Quantity.ToString("N2")</td>
+                        <td><input name="items[@i].QuantityReceived" type="number" step="0.01" value="@item.Quantity" class="form-control form-control-sm" required /></td>
+                        <td><input name="items[@i].QuantityRejected" type="number" step="0.01" value="0" class="form-control form-control-sm" /></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+
+        <button type="submit" class="btn btn-primary" disabled="@(selectedPo == null)">Lưu Phiếu nhập kho</button>
+        <a asp-action="GoodsReceipts" class="btn btn-outline-secondary">Hủy</a>
+    </div>
+</form>

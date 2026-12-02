@@ -1,0 +1,79 @@
+@model ReportSummaryDto
+@inject ITenantContext TenantContext
+@{
+    ViewData["Title"] = "Báo cáo & Phân tích";
+    var suppliers = ViewBag.Suppliers as IReadOnlyList<SupplierDto> ?? [];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Báo cáo & Phân tích</h4>
+    @if (TenantContext.HasPermission(Permissions.ReportsExport))
+    {
+        <div class="d-flex gap-2">
+            <a asp-action="ExportExcel" asp-route-fromDate="@ViewBag.FromDate" asp-route-toDate="@ViewBag.ToDate" asp-route-supplierId="@ViewBag.SupplierId" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel</a>
+            <a asp-action="ExportPdf" asp-route-fromDate="@ViewBag.FromDate" asp-route-toDate="@ViewBag.ToDate" asp-route-supplierId="@ViewBag.SupplierId" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-pdf me-1"></i>Xuất PDF</a>
+        </div>
+    }
+</div>
+
+<form method="get" class="card mb-3">
+    <div class="card-body py-2 row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label small mb-1">Từ ngày</label><input type="date" name="fromDate" value="@ViewBag.FromDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label small mb-1">Đến ngày</label><input type="date" name="toDate" value="@ViewBag.ToDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+        <div class="col-md-4">
+            <label class="form-label small mb-1">Nhà cung cấp</label>
+            <select name="supplierId" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                @foreach (var s in suppliers) { <option value="@s.Id" selected="@(ViewBag.SupplierId?.Equals(s.Id) == true)">@s.Name</option> }
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="btn btn-sm btn-dark w-100">Xem báo cáo</button></div>
+    </div>
+</form>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Tổng thuế VAT</div><div class="fs-5 fw-bold">@Model.TotalVatAmount.ToString("N0")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Chờ duyệt / Lỗi / Trùng</div><div class="fs-5 fw-bold">@Model.AwaitingApprovalCount / @Model.ProcessingFailureCount / @Model.DuplicateCount</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Sai lệch 3 bên mở</div><div class="fs-5 fw-bold text-danger">@Model.MatchingDiscrepancyCount</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">Độ tin cậy / Chi phí / TG TB</div><div class="fs-6 fw-bold">@Model.AverageOcrConfidence.ToString("P0") | $@Model.TotalEstimatedCostUsd.ToString("N4") | @Model.AverageProcessingDurationSeconds s</div></div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Hóa đơn & Giá trị theo Nhà cung cấp</div>
+            <table class="table table-sm mb-0">
+                <thead class="table-light"><tr><th>Nhà cung cấp</th><th class="text-end">Số HĐ</th><th class="text-end">Tổng tiền</th><th class="text-end">VAT</th></tr></thead>
+                <tbody>
+                @foreach (var s in Model.BySupplier)
+                {
+                    <tr><td>@s.SupplierName</td><td class="text-end">@s.InvoiceCount</td><td class="text-end">@s.TotalAmount.ToString("N0")</td><td class="text-end">@s.TotalVat.ToString("N0")</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Sản lượng theo tháng & Năng suất người dùng</div>
+            <table class="table table-sm mb-3">
+                <thead class="table-light"><tr><th>Kỳ</th><th class="text-end">Tổng</th><th class="text-end">Đã duyệt</th><th class="text-end">Lỗi</th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.ProcessedByPeriod)
+                {
+                    <tr><td>@p.Period</td><td class="text-end">@p.Total</td><td class="text-end text-success">@p.Approved</td><td class="text-end text-danger">@p.Failed</td></tr>
+                }
+                </tbody>
+            </table>
+            <table class="table table-sm mb-0">
+                <thead class="table-light"><tr><th>Người dùng</th><th class="text-end">Đã tải lên</th><th class="text-end">Đã duyệt</th></tr></thead>
+                <tbody>
+                @foreach (var u in Model.UserProductivity)
+                {
+                    <tr><td>@u.UserEmail</td><td class="text-end">@u.UploadedCount</td><td class="text-end">@u.ApprovedCount</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

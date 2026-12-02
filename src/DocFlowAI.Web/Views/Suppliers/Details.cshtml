@@ -1,0 +1,56 @@
+@model SupplierDto
+@inject ITenantContext TenantContext
+@{
+    ViewData["Title"] = Model.Name;
+    var docs = ViewBag.Documents as IReadOnlyList<DocumentListItemDto> ?? [];
+}
+<h4 class="fw-bold mb-1">@Model.Name (@Model.Code)</h4>
+<div class="small text-muted mb-3">MST: @(Model.TaxCode ?? "-") | Tổng hóa đơn: @Model.DocumentCount | Giá trị: @Model.TotalInvoicedAmount.ToString("N0") @Model.Currency</div>
+
+@if (TenantContext.HasPermission(Permissions.SuppliersManage))
+{
+    <form asp-action="Save" method="post" class="card mb-4">
+        <div class="card-header bg-white fw-semibold">Cập nhật thông tin nhà cung cấp</div>
+        <div class="card-body row g-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <div class="col-md-3"><label class="form-label small">Mã</label><input name="Code" value="@Model.Code" class="form-control form-control-sm" required /></div>
+            <div class="col-md-5"><label class="form-label small">Tên</label><input name="Name" value="@Model.Name" class="form-control form-control-sm" required /></div>
+            <div class="col-md-4"><label class="form-label small">MST</label><input name="TaxCode" value="@Model.TaxCode" class="form-control form-control-sm" /></div>
+            <div class="col-md-6"><label class="form-label small">Địa chỉ</label><input name="Address" value="@Model.Address" class="form-control form-control-sm" /></div>
+            <div class="col-md-3"><label class="form-label small">Email</label><input name="Email" value="@Model.Email" class="form-control form-control-sm" /></div>
+            <div class="col-md-3">
+                <label class="form-label small">Trạng thái</label>
+                <select name="Status" class="form-select form-select-sm">
+                    @foreach (var st in Enum.GetValues<SupplierStatus>())
+                    {
+                        <option value="@st" selected="@(Model.Status == st)">@st</option>
+                    }
+                </select>
+            </div>
+            <input type="hidden" name="CountryCode" value="@Model.CountryCode" />
+            <input type="hidden" name="Currency" value="@Model.Currency" />
+            <div class="col-12 mt-2"><button type="submit" class="btn btn-sm btn-primary">Lưu thay đổi</button></div>
+        </div>
+    </form>
+}
+
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Lịch sử chứng từ của nhà cung cấp</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Số chứng từ</th><th>Ngày lập</th><th class="text-end">Tổng tiền</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+            @foreach (var d in docs)
+            {
+                <tr>
+                    <td><a asp-controller="Documents" asp-action="Details" asp-route-id="@d.Id">@(d.DocumentNumber ?? d.OriginalFileName)</a></td>
+                    <td>@(d.IssueDate?.ToString("dd/MM/yyyy") ?? "-")</td>
+                    <td class="text-end">@(d.TotalAmount?.ToString("N0") ?? "-") @d.Currency</td>
+                    <td>@d.Status</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

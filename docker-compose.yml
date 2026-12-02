@@ -1,0 +1,67 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: docflowai-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${DOCFLOW_SQL_SA_PASSWORD:-DocFlow@LocalDev2026!}"
+    ports:
+      - "14333:1433"
+    volumes:
+      - docflow_sql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.web
+    container_name: docflowai-web
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=DocFlowAI_Dev;User Id=sa;Password=${DOCFLOW_SQL_SA_PASSWORD:-DocFlow@LocalDev2026!};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Database__AutoCreateDatabase: "true"
+      Database__AutoApplyMigrations: "true"
+      Database__SeedInitialData: "true"
+      Storage__Provider: "Local"
+      Storage__LocalBasePath: "/data/local-storage"
+      Ocr__Provider: "Development"
+      Ai__Provider: "RuleBased"
+      Queue__Provider: "Development"
+      Worker__RunEmbeddedInDevelopment: "false"
+    ports:
+      - "8080:8080"
+    volumes:
+      - docflow_storage:/data/local-storage
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.worker
+    container_name: docflowai-worker
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=DocFlowAI_Dev;User Id=sa;Password=${DOCFLOW_SQL_SA_PASSWORD:-DocFlow@LocalDev2026!};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Database__AutoCreateDatabase: "false"
+      Database__AutoApplyMigrations: "false"
+      Database__SeedInitialData: "false"
+      Storage__Provider: "Local"
+      Storage__LocalBasePath: "/data/local-storage"
+      Ocr__Provider: "Development"
+      Ai__Provider: "RuleBased"
+      Queue__Provider: "Development"
+    volumes:
+      - docflow_storage:/data/local-storage
+
+volumes:
+  docflow_sql_data:
+  docflow_storage:

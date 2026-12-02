@@ -1,0 +1,66 @@
+@model IReadOnlyList<WorkflowDefinitionDto>
+@{
+    ViewData["Title"] = "Cấu hình Quy trình phê duyệt";
+    var roles = ViewBag.Roles as IReadOnlyList<RoleDto> ?? [];
+}
+<h4 class="fw-bold mb-3">Cấu hình Quy trình phê duyệt</h4>
+
+<form asp-action="SaveWorkflow" method="post" class="card mb-4">
+    <div class="card-header bg-white fw-semibold">Tạo quy trình mới</div>
+    <div class="card-body">
+        @Html.AntiForgeryToken()
+        <div class="row g-2 mb-3">
+            <div class="col-md-4"><label class="form-label small">Tên quy trình</label><input name="name" class="form-control form-control-sm" required /></div>
+            <div class="col-md-2">
+                <label class="form-label small">Loại chứng từ</label>
+                <select name="documentCategory" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var c in Enum.GetValues<DocumentCategory>()) { <option value="@c">@c</option> }
+                </select>
+            </div>
+            <div class="col-md-2"><label class="form-label small">Giá trị tối thiểu</label><input name="minAmountThreshold" type="number" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small">Giá trị tối đa</label><input name="maxAmountThreshold" type="number" class="form-control form-control-sm" /></div>
+            <div class="col-md-2 d-flex align-items-end gap-2">
+                <div class="form-check"><input type="checkbox" name="isDefault" value="true" class="form-check-input" /><label class="form-check-label small">Mặc định</label></div>
+                <input type="hidden" name="isActive" value="true" />
+            </div>
+        </div>
+        <div class="row g-2 mb-2">
+            <div class="col-md-4">
+                <label class="form-label small">Bước 1: Tên bước</label>
+                <input type="hidden" name="steps[0].StepOrder" value="1" />
+                <input name="steps[0].StepName" value="Kiểm tra kế toán" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Vai trò duyệt Bước 1</label>
+                <select name="steps[0].ApproverRoleName" class="form-select form-select-sm">
+                    @foreach (var r in roles) { <option value="@r.Name" selected="@(r.Name == RoleNames.Accountant)">@r.DisplayName</option> }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">SLA (giờ)</label>
+                <input name="steps[0].SlaHours" type="number" value="24" class="form-control form-control-sm" />
+            </div>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary mt-2">Lưu quy trình</button>
+    </div>
+</form>
+
+@foreach (var wf in Model)
+{
+    <div class="card mb-2">
+        <div class="card-body">
+            <div class="d-flex justify-content-between">
+                <strong>@wf.Name @(wf.IsDefault ? "(Mặc định)" : "")</strong>
+                <span class="badge @(wf.IsActive ? "bg-success" : "bg-secondary")">@(wf.IsActive ? "Đang hoạt động" : "Tắt")</span>
+            </div>
+            <div class="small text-muted mb-2">@wf.Description</div>
+            <div class="d-flex gap-2 flex-wrap">
+                @foreach (var s in wf.Steps)
+                {
+                    <span class="badge bg-light text-dark border">Bước @s.StepOrder: @s.StepName (@s.ApproverRoleName, SLA @s.SlaHours giờ)</span>
+                }
+            </div>
+        </div>
+    </div>
+}

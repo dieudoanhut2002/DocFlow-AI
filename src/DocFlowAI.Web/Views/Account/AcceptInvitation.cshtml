@@ -1,0 +1,24 @@
+@model AcceptInvitationViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Chấp nhận lời mời";
+}
+<h5 class="fw-semibold mb-3">Tham gia doanh nghiệp</h5>
+<form asp-action="AcceptInvitation" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+    <div class="mb-2">
+        <label class="form-label">Mã lời mời (Token)</label>
+        <input asp-for="Token" class="form-control" />
+    </div>
+    <div class="mb-2">
+        <label class="form-label">Họ và tên (tùy chọn)</label>
+        <input asp-for="FullName" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Mật khẩu đăng nhập</label>
+        <input asp-for="Password" class="form-control" type="password" />
+    </div>
+    <button type="submit" class="btn btn-primary w-100 mb-2">Kích hoạt tài khoản</button>
+    <div class="text-center small"><a asp-action="Login">Quay lại đăng nhập</a></div>
+</form>

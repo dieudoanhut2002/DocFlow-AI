@@ -1,0 +1,44 @@
+@model IReadOnlyList<NotificationDto>
+@{
+    ViewData["Title"] = "Thông báo";
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Trung tâm thông báo</h4>
+    <form asp-action="MarkAllRead" method="post">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-sm btn-outline-primary">Đánh dấu tất cả đã đọc</button>
+    </form>
+</div>
+<div class="list-group">
+@if (Model.Count == 0)
+{
+    <div class="list-group-item text-center text-muted py-4">Không có thông báo nào.</div>
+}
+else
+{
+    foreach (var n in Model)
+    {
+        <div class="list-group-item d-flex justify-content-between align-items-start @(n.IsRead ? "" : "list-group-item-light border-start border-4 border-primary")">
+            <div>
+                <div class="fw-semibold">@n.Title <span class="badge bg-secondary ms-1">@n.Type</span></div>
+                <div class="small">@n.Message</div>
+                <div class="small text-muted">@n.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+            </div>
+            <div class="d-flex gap-2">
+                @if (!string.IsNullOrEmpty(n.LinkUrl))
+                {
+                    <a href="@n.LinkUrl" class="btn btn-sm btn-outline-dark">Xem</a>
+                }
+                @if (!n.IsRead)
+                {
+                    <form asp-action="MarkRead" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@n.Id" />
+                        <button type="submit" class="btn btn-sm btn-outline-success">Đã đọc</button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+}
+</div>

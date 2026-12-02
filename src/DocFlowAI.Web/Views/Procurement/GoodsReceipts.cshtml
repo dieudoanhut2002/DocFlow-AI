@@ -1,0 +1,40 @@
+@model DocFlowAI.Shared.Common.PagedResult<GoodsReceiptDto>
+@inject ITenantContext TenantContext
+@{
+    ViewData["Title"] = "Phiếu nhập kho (Goods Receipts)";
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Phiếu nhập kho</h4>
+    @if (TenantContext.HasPermission(Permissions.ProcurementManage))
+    {
+        <a asp-action="CreateGoodsReceipt" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Tạo Phiếu nhập kho</a>
+    }
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Số phiếu</th><th>Số PO</th><th>Nhà cung cấp</th><th>Ngày nhập</th><th>Kho</th><th>Người nhận</th><th></th></tr></thead>
+            <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">Chưa có phiếu nhập kho nào.</td></tr>
+            }
+            else
+            {
+                foreach (var gr in Model.Items)
+                {
+                    <tr>
+                        <td class="fw-semibold"><a asp-action="GoodsReceiptDetails" asp-route-id="@gr.Id">@gr.ReceiptNumber</a></td>
+                        <td>@gr.PoNumber</td>
+                        <td>@gr.SupplierName</td>
+                        <td>@gr.ReceiptDate.ToString("dd/MM/yyyy")</td>
+                        <td>@gr.Warehouse</td>
+                        <td>@(gr.ReceivedByName ?? "-")</td>
+                        <td class="text-end"><a asp-action="GoodsReceiptDetails" asp-route-id="@gr.Id" class="btn btn-sm btn-outline-primary">Chi tiết</a></td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
